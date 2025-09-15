@@ -31,7 +31,7 @@ def register_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
 
 @app.post("/users/login", response_model=schemas.Token)
-def login_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
+def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
     db_user = crud.get_user_by_email(db, email=user.email)
     if not db_user or not auth.verify_password(user.password, db_user.password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
@@ -42,10 +42,10 @@ def login_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
 
 @app.get("/users/me", response_model=schemas.UserResponse)
-def get_user_me(db: Session = Depends(get_db), token: str = Depends(auth.verify_token)):
-    if not token:
+def get_user_me(db: Session = Depends(get_db), payload: dict = Depends(auth.verify_token)):
+    if not payload:
         raise HTTPException(status_code=401, detail="Invalid token")
-    email = token.get("sub")
+    email = payload.get("sub")
     db_user = crud.get_user_by_email(db, email=email)
     if not db_user:
         raise HTTPException(status_code=404, detail="User not found")

@@ -1,10 +1,9 @@
-from . import auth
 from datetime import datetime, timedelta
 from typing import Optional
 from passlib.context import CryptContext
 from fastapi import Depends, HTTPException
 from jose import JWTError, jwt
-from fastapi import HTTPException
+from fastapi.security import OAuth2PasswordBearer
 
 
 
@@ -12,6 +11,7 @@ SECRET_KEY = "mysecretkey"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="users/login")
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
@@ -32,7 +32,7 @@ def get_password_hash(password):
     return pwd_context.hash(password)
 
 # Verificación del token
-def verify_token(token: str):
+def verify_token(token: str = Depends(oauth2_scheme)):
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         if "sub" not in payload or "role" not in payload:
@@ -42,8 +42,9 @@ def verify_token(token: str):
         raise HTTPException(status_code=401, detail=f"Token verification failed: {str(e)}")
 
 
-def get_current_user_role(token: str = Depends(auth.verify_token)):
-    user_email, role = auth.get_current_user(token)
-    if not user_email:
+def get_current_user_role(payload: dict = Depends(verify_token)):
+    email = payload.get("sub")
+    role = payload.get("role")
+    if not email:
         raise HTTPException(status_code=401, detail="Invalid token")
     return role

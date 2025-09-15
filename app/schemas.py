@@ -9,6 +9,11 @@ class UserCreate(UserBase):
     password: str
     role: Optional[str] = "user"  # Establecer el valor predeterminado como "user"
 
+class UserLogin(BaseModel):
+    email: str
+    password: str
+
+
 class UserResponse(BaseModel):
     email: str
     name: str
