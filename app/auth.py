@@ -48,3 +48,14 @@ def get_current_user_role(payload: dict = Depends(verify_token)):
     if not email:
         raise HTTPException(status_code=401, detail="Invalid token")
     return role
+
+def require_roles(*allowed_roles: str):
+    """Dependency factory to enforce role-based access control."""
+
+    def role_checker(role: str = Depends(get_current_user_role)) -> str:
+        # Admins have unrestricted access
+        if role != "admin" and role not in allowed_roles:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        return role
+
+    return role_checker

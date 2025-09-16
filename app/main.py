@@ -1,7 +1,8 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from . import models, crud, schemas, auth
+from typing import List
 from .database import SessionLocal
+from . import crud, schemas, auth
 
 app = FastAPI()
 
@@ -42,7 +43,11 @@ def login_user(user: schemas.UserLogin, db: Session = Depends(get_db)):
 
 
 @app.get("/users/me", response_model=schemas.UserResponse)
-def get_user_me(db: Session = Depends(get_db), payload: dict = Depends(auth.verify_token)):
+def get_user_me(
+    db: Session = Depends(get_db),
+    payload: dict = Depends(auth.verify_token),
+    _: str = Depends(auth.require_roles("user")),
+):
     if not payload:
         raise HTTPException(status_code=401, detail="Invalid token")
     email = payload.get("sub")
@@ -53,7 +58,38 @@ def get_user_me(db: Session = Depends(get_db), payload: dict = Depends(auth.veri
 
 
 @app.get("/admin-only")
-def admin_only(role: str = Depends(auth.get_current_user_role)):
-    if role != "admin":
-        raise HTTPException(status_code=403, detail="Admin privileges required")
+def admin_only(_: str = Depends(auth.require_roles("admin"))):
     return {"message": "Welcome, Admin!"}
+
+
+@app.get("/users", response_model=List[schemas.UserResponse])
+def read_users(db: Session = Depends(get_db), _: str = Depends(auth.require_roles("user"))):
+    return crud.get_users(db)
+
+
+@app.get("/users/{user_id}", response_model=schemas.UserResponse)
+def read_user(user_id: int, db: Session = Depends(get_db), _: str = Depends(auth.require_roles("user"))):
+    user = crud.get_user(db, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+@app.put("/users/{user_id}", response_model=schemas.UserResponse)
+def update_user(
+    user_id: int,
+    user_update: schemas.UserUpdate,
+    db: Session = Depends(get_db),
+    _: str = Depends(auth.require_roles("admin")),
+):
+    updated_user = crud.update_user(db, user_id, user_update)
+    if not updated_user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return updated_user
+
+
+@app.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_user(user_id: int, db: Session = Depends(get_db), _: str = Depends(auth.require_roles("admin"))):
+    if not crud.delete_user(db, user_id):
+        raise HTTPException(status_code=404, detail="User not found")
+    return None
